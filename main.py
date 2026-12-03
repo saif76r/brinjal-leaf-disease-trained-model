@@ -62,7 +62,7 @@ def softmax(z: np.ndarray) -> np.ndarray:
     return e / e.sum()
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])  # HEAD: uptime monitors use it
 def health():
     return {"status": "ok", "classes": classes}
 
@@ -102,7 +102,7 @@ async def predict(file: UploadFile = File(...)):
     }
 
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 def index():
     return FileResponse(BASE / "static" / "index.html")
 
