@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>বেগুন পাতার রোগ শনাক্তকরণ</title>
+<style>
+  :root{
+    --bg:#f4f7f1; --card:#ffffff; --ink:#1d2a1f; --muted:#5d6b5f;
+    --green:#2e7d32; --green-d:#1f5c24; --line:#dfe7da;
+    --warn:#b26a00; --warn-bg:#fff4e0; --bad:#b3261e; --ok-bg:#e8f5e9;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{--bg:#141a15;--card:#1d261f;--ink:#e6efe7;--muted:#9bab9d;--line:#2c382e;
+          --green:#5fb764;--green-d:#82cc86;--warn:#ffb74d;--warn-bg:#33270f;--ok-bg:#1b3320;--bad:#ff8a80}
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font-family:"Noto Sans Bengali","Hind Siliguri",system-ui,-apple-system,"Segoe UI",sans-serif;
+       line-height:1.5}
+  .wrap{max-width:560px;margin:0 auto;padding:16px}
+  header{padding:12px 0 4px}
+  h1{font-size:1.35rem;margin:0}
+  .sub{color:var(--muted);font-size:.9rem;margin:4px 0 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px}
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  button,.btn{font:inherit;border:0;border-radius:12px;padding:14px 10px;cursor:pointer;
+       background:var(--green);color:#fff;font-weight:600;text-align:center}
+  button:hover,.btn:hover{background:var(--green-d)}
+  button.ghost{background:transparent;color:var(--green);border:1.5px solid var(--green)}
+  button:disabled{opacity:.5;cursor:default}
+  input[type=file]{display:none}
+  .preview{margin-top:14px;text-align:center}
+  .preview img{max-width:100%;max-height:340px;border-radius:12px;border:1px solid var(--line)}
+  .result{margin-top:14px;border-radius:12px;padding:14px;background:var(--ok-bg)}
+  .result.warn{background:var(--warn-bg)}
+  .result h2{margin:0;font-size:1.25rem}
+  .result .en{color:var(--muted);font-size:.9rem}
+  .conf{font-weight:700}
+  .note{margin:8px 0 0;font-size:.95rem}
+  .warn .note{color:var(--warn)}
+  .bars{margin-top:12px}
+  .bar{display:grid;grid-template-columns:1fr 54px;gap:8px;align-items:center;font-size:.88rem;margin:6px 0}
+  .track{height:8px;background:var(--line);border-radius:6px;overflow:hidden;grid-column:1 / 2}
+  .fill{height:100%;background:var(--green)}
+  .bar .name{grid-column:1 / 2}
+  .bar .pct{grid-row:1 / 3;grid-column:2;text-align:right;color:var(--muted)}
+  .err{color:var(--bad);margin-top:12px}
+  .spin{display:inline-block;width:16px;height:16px;border:3px solid #fff5;border-top-color:#fff;
+        border-radius:50%;animation:s .8s linear infinite;vertical-align:-3px;margin-right:6px}
+  @keyframes s{to{transform:rotate(360deg)}}
+  .disclaimer{font-size:.8rem;color:var(--muted);margin-top:16px;text-align:center}
+  /* live camera modal */
+  #cam{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:10;padding:12px}
+  #cam.open{display:flex}
+  #cam .box{background:var(--card);border-radius:16px;padding:12px;max-width:520px;width:100%}
+  #cam video{width:100%;border-radius:12px;background:#000;max-height:60vh}
+  #cam .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🍆 বেগুন পাতার রোগ শনাক্তকরণ</h1>
+    <p class="sub">পাতার ছবি তুলুন বা আপলোড করুন, রোগের সম্ভাবনা জানুন।</p>
+  </header>
+
+  <div class="card">
+    <div class="actions">
+      <label class="btn" for="camInput">📷 ছবি তুলুন</label>
+      <label class="btn ghost" for="fileInput" style="background:transparent;color:var(--green);border:1.5px solid var(--green)">🖼️ আপলোড করুন</label>
+    </div>
+    <input id="camInput" type="file" accept="image/*" capture="environment">
+    <input id="fileInput" type="file" accept="image/*">
+    <p class="sub" style="margin-top:10px">টিপস: পাতাটি ফ্রেমের মাঝখানে রাখুন, পর্যাপ্ত আলোয় একটি পাতার কাছ থেকে ছবি তুলুন।</p>
+    <button id="liveBtn" class="ghost" style="width:100%;margin-top:6px">🎥 ব্রাউজার ক্যামেরা ব্যবহার করুন (কম্পিউটারে)</button>
+
+    <div id="preview" class="preview" hidden>
+      <img id="img" alt="নির্বাচিত পাতা">
+    </div>
+    <button id="go" style="width:100%;margin-top:14px" hidden>🔍 রোগ শনাক্ত করুন</button>
+    <div id="out"></div>
+  </div>
+
+  <p class="disclaimer">এই ফলাফল শুধুমাত্র একটি সম্ভাব্য অনুমান, নিশ্চিত রোগ নির্ণয় নয়। নিশ্চিত হতে ও চিকিৎসার জন্য স্থানীয় উপজেলা কৃষি অফিসের সাথে যোগাযোগ করুন।</p>
+</div>
+
+<div id="cam">
+  <div class="box">
+    <video id="video" autoplay playsinline muted></video>
+    <div class="row">
+      <button id="snap">📸 ছবি তুলুন</button>
+      <button id="closeCam" class="ghost">বন্ধ করুন</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let blob = null;
+const MAX_SIDE = 1024;
+
+// Downscale before upload: saves mobile data and is fast.
+function toBlob(source, w, h){
+  const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+  c.getContext('2d').drawImage(source, 0, 0, c.width, c.height);
+  return new Promise(res => c.toBlob(res, 'image/jpeg', 0.9));
+}
+
+async function setFile(file){
+  if(!file) return;
+  try{
+    const bmp = await createImageBitmap(file, {imageOrientation:'from-image'});
+    blob = await toBlob(bmp, bmp.width, bmp.height);
+  }catch(e){
+    blob = file; // fallback: send as-is (server also fixes EXIF rotation)
+  }
+  $('img').src = URL.createObjectURL(blob);
+  $('preview').hidden = false;
+  $('go').hidden = false;
+  $('out').innerHTML = '';
+}
+
+$('camInput').onchange = e => setFile(e.target.files[0]);
+$('fileInput').onchange = e => setFile(e.target.files[0]);
+
+$('go').onclick = async () => {
+  if(!blob) return;
+  const btn = $('go');
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span>বিশ্লেষণ চলছে…';
+  $('out').innerHTML = '';
+  try{
+    const fd = new FormData();
+    fd.append('file', blob, 'leaf.jpg');
+    const r = await fetch('/predict', {method:'POST', body:fd});
+    if(!r.ok){ throw new Error((await r.json().catch(()=>({}))).detail || r.statusText); }
+    render(await r.json());
+  }catch(e){
+    $('out').innerHTML = '<p class="err">ত্রুটি: ' + esc(e.message) +
+      '<br>সার্ভার ঘুমিয়ে থাকলে ৩০–৬০ সেকেন্ড পর আবার চেষ্টা করুন।</p>';
+  }finally{
+    btn.disabled = false; btn.textContent = '🔍 রোগ শনাক্ত করুন';
+  }
+};
+
+function esc(s){ return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+function render(d){
+  const pct = v => (v * 100).toFixed(0) + '%';
+  let head;
+  if(d.confident){
+    head = `<h2>${esc(d.label_bn)}</h2><div class="en">${esc(d.label)}</div>
+            <p class="note">নির্ভরযোগ্যতা: <span class="conf">${pct(d.confidence)}</span></p>`;
+    if(d.label === 'Healthy'){
+      head += '<p class="note">পাতাটি সুস্থ মনে হচ্ছে। নিয়মিত পর্যবেক্ষণ করুন।</p>';
+    } else {
+      head += '<p class="note">রোগ নিশ্চিত করতে ও সঠিক ব্যবস্থা জানতে উপজেলা কৃষি অফিসের সাথে যোগাযোগ করুন।</p>';
+    }
+  } else {
+    head = `<h2>⚠️ মডেল নিশ্চিত নয়</h2>
+            <p class="note">সর্বোচ্চ সম্ভাবনা: ${esc(d.label_bn)} (${pct(d.confidence)}), যা নির্ভরযোগ্য সীমার (${pct(d.threshold)}) নিচে।
+            আরও কাছ থেকে, ভালো আলোয় আবার ছবি তুলুন, অথবা কৃষি কর্মকর্তার পরামর্শ নিন।</p>`;
+  }
+  const bars = d.top3.map(t => `
+    <div class="bar">
+      <div class="name">${esc(t.label_bn)}</div>
+      <div class="pct">${pct(t.confidence)}</div>
+      <div class="track"><div class="fill" style="width:${(t.confidence*100).toFixed(1)}%"></div></div>
+    </div>`).join('');
+  $('out').innerHTML = `<div class="result ${d.confident ? '' : 'warn'}">${head}<div class="bars">${bars}</div></div>`;
+}
+
+// Live camera (desktop browsers; needs HTTPS or localhost)
+let stream = null;
+async function openCam(){
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}});
+    $('video').srcObject = stream; $('cam').classList.add('open');
+  }catch(e){ alert('ক্যামেরা চালু করা যায়নি: ' + e.message); }
+}
+function closeCam(){
+  if(stream){ stream.getTracks().forEach(t => t.stop()); stream = null; }
+  $('cam').classList.remove('open');
+}
+$('liveBtn').onclick = openCam;
+$('closeCam').onclick = closeCam;
+$('snap').onclick = async () => {
+  const v = $('video');
+  blob = await toBlob(v, v.videoWidth, v.videoHeight);
+  $('img').src = URL.createObjectURL(blob);
+  $('preview').hidden = false; $('go').hidden = false; $('out').innerHTML = '';
+  closeCam();
+};
+</script>
+</body>
+</html>
